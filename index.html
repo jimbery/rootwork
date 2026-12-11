@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Rootwork: a calm root-connecting puzzle</title>
+<meta name="description" content="Rotate the tiles until every root drinks from the spring. A calm logic puzzle with a new daily garden.">
+<style>
+:root{--bg:#f4efe4;--soil:#e8dcc4;--soil2:#dccdb0;--ink:#3b2f22;--root:#9a7b5a;--live:#3f9b5a;--water:#3a8fd6;--accent:#d9822b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center}
+header{width:100%;max-width:560px;padding:14px 16px 4px;display:flex;align-items:center;justify-content:space-between}
+h1{font-size:22px;margin:0;letter-spacing:.5px}
+h1 span{color:var(--live)}
+.btn{border:0;background:var(--ink);color:#fff;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--ink)}
+.btn.green{background:var(--live)}
+.bar{width:100%;max-width:560px;padding:4px 16px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px}
+#board{margin:10px auto;display:grid;gap:3px;padding:8px;background:var(--soil2);border-radius:14px;touch-action:manipulation;user-select:none}
+.cell{background:var(--soil);border-radius:6px;cursor:pointer;position:relative}
+.cell svg{width:100%;height:100%;display:block;transition:transform .16s ease}
+.cell.src{background:#d7e8f5}
+.root{stroke:var(--root);stroke-width:15;stroke-linecap:round;fill:none}
+.on .root{stroke:var(--live)}
+.bud{fill:var(--root)}
+.on .bud{fill:var(--live)}
+.leaf{display:none}
+.on .leaf{display:block}
+.spring{fill:var(--water)}
+#msg{min-height:24px;text-align:center;font-weight:600}
+.overlay{position:fixed;inset:0;background:rgba(59,47,34,.55);display:none;align-items:center;justify-content:center;padding:20px;z-index:5}
+.overlay.show{display:flex}
+.card{background:#fffaf0;border-radius:18px;padding:22px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.card h2{margin:4px 0 8px}
+.stars{font-size:34px;color:var(--accent);letter-spacing:4px}
+#levels{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;max-height:55vh;overflow:auto;margin:12px 0}
+.lv{padding:8px 0;border-radius:8px;background:var(--soil);font-weight:600;cursor:pointer;font-size:13px}
+.lv.done{background:#cfe8d5}
+.lv.lock{opacity:.45;cursor:default}
+.lv small{display:block;color:var(--accent);font-size:10px;height:12px}
+footer{font-size:12px;opacity:.7;padding:12px 16px 24px;text-align:center;max-width:560px}
+footer a{color:inherit}
+.upsell{background:#fff3df;border:2px dashed var(--accent);border-radius:12px;padding:10px 14px;margin:8px 16px;max-width:528px;font-size:14px;text-align:center;display:none}
+</style>
+</head>
+<body>
+<header><h1>Root<span>work</span></h1><div><button class="btn ghost" id="daily">Daily</button> <button class="btn" id="menu">Levels</button></div></header>
+<div class="bar"><span id="title">Level 1</span><span id="moves">Moves 0</span><button class="btn ghost" id="reset" style="padding:5px 12px">Reset</button></div>
+<div id="board"></div>
+<div id="msg">Tap a tile to turn it. Connect every root to the spring.</div>
+<div class="upsell" id="upsell"></div>
+<div class="overlay" id="win"><div class="card"><div class="stars" id="stars"></div><h2 id="wtitle">Garden watered!</h2><p id="wtext"></p><button class="btn green" id="next">Next level</button></div></div>
+<div class="overlay" id="lvl"><div class="card"><h2>Levels</h2><div id="levels"></div><p id="lvnote" style="font-size:13px"></p><button class="btn ghost" id="close">Close</button></div></div>
+<footer>Rootwork by Jay · <a href="https://littleusefulstudio.gumroad.com" id="buylink">Little Useful Studio</a> · progress is saved in this browser</footer>
+<script>
+const FULL=false, FREE_MAX=15, MAX=FULL?120:FREE_MAX, TOTAL=120;
+const BUY="https://littleusefulstudio.gumroad.com/l/rootwork";
+const N=1,E=2,S=4,W=8, DIRS=[[N,0,-1,S],[E,1,0,W],[S,0,1,N],[W,-1,0,E]];
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+const rot=m=>((m<<1)|(m>>3))&15;
+function sizeFor(l){return l<=5?4:l<=15?5:l<=35?6:l<=60?7:l<=90?8:9}
+function gen(w,h,seed){
+  const r=rng(seed*2654435761+12345);for(let i=0;i<5;i++)r();
+  const m=new Array(w*h).fill(0),seen=new Array(w*h).fill(false);
+  const sx=Math.floor(w/2),sy=Math.floor(h/2),src=sy*w+sx;
+  // randomized Prim's: frontier edges, keeps branches varied
+  const fr=[];const add=i=>{seen[i]=true;const x=i%w,y=(i/w)|0;for(const[d,dx,dy,o]of DIRS){const nx=x+dx,ny=y+dy;if(nx>=0&&ny>=0&&nx<w&&ny<h&&!seen[ny*w+nx])fr.push([i,ny*w+nx,d,o])}};
+  add(src);
+  while(fr.length){const k=Math.floor(r()*fr.length);const[a,b,d,o]=fr.splice(k,1)[0];if(seen[b])continue;
+    // avoid 4-way crosses for a nicer feel
+    let c=0;for(let t=m[a];t;t&=t-1)c++; if(c>=3&&r()<.85){continue}
+    m[a]|=d;m[b]|=o;add(b)}
+  // any cell left unreached (rare, from skipped crosses): attach to a neighbour
+  for(let i=0;i<w*h;i++)if(!m[i]){const x=i%w,y=(i/w)|0;for(const[d,dx,dy,o]of DIRS){const nx=x+dx,ny=y+dy,j=ny*w+nx;if(nx>=0&&ny>=0&&nx<w&&ny<h&&m[j]){m[i]|=d;m[j]|=o;break}}}
+  const sol=m.slice(),cur=m.slice();let par=0;
+  for(let i=0;i<cur.length;i++){const k=Math.floor(r()*4);for(let t=0;t<k;t++)cur[i]=rot(cur[i]);
+    // minimal turns back to a solved orientation
+    let t=0,v=cur[i];while(v!==sol[i]){v=rot(v);t++} par+=t}
+  return{w,h,src,sol,cur,par}
+}
+let st=JSON.parse(localStorage.getItem("rootwork")||"{}");st.best=st.best||{};
+const save=()=>localStorage.setItem("rootwork",JSON.stringify(st));
+let L,lvl=1,daily=false,moves=0,done=false;
+const board=document.getElementById("board");
+function today(){const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}
+function load(n,isDaily){daily=!!isDaily;lvl=n;moves=0;done=false;
+  if(daily){L=gen(7,7,today()*7+3);document.getElementById("title").textContent="Daily garden "+new Date().toLocaleDateString()}
+  else{const s=sizeFor(n);L=gen(s,s,n*977+31);document.getElementById("title").textContent="Level "+n+" of "+(FULL?TOTAL:FREE_MAX+" (free)")}
+  st.last=daily?st.last:n;save();draw();upd()}
+function lit(){const on=new Set([L.src]),q=[L.src];while(q.length){const i=q.pop(),x=i%L.w,y=(i/L.w)|0;for(const[d,dx,dy,o]of DIRS){if(!(L.cur[i]&d))continue;const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=L.w||ny>=L.h)continue;const j=ny*L.w+nx;if((L.cur[j]&o)&&!on.has(j)){on.add(j);q.push(j)}}}return on}
+function svg(m,i){let p="";const c=50;const ends={1:[50,0],2:[100,50],4:[50,100],8:[0,50]};
+  for(const b of[1,2,4,8])if(m&b){const[x,y]=ends[b];p+=`<line class="root" x1="50" y1="50" x2="${x}" y2="${y}"/>`}
+  let deg=0;for(let t=m;t;t&=t-1)deg++;
+  let ex="";if(i===L.src)ex=`<circle class="spring" cx="50" cy="50" r="22"/><circle cx="43" cy="43" r="6" fill="#fff" opacity=".6"/>`;
+  else if(deg===1)ex=`<circle class="bud" cx="50" cy="50" r="13"/><g class="leaf"><ellipse cx="38" cy="36" rx="13" ry="7" fill="#5fbf73" transform="rotate(-35 38 36)"/><ellipse cx="62" cy="36" rx="13" ry="7" fill="#5fbf73" transform="rotate(35 62 36)"/></g>`;
+  else ex=`<circle class="bud" cx="50" cy="50" r="9"/>`;
+  return `<svg viewBox="0 0 100 100">${p}${ex}</svg>`}
+function draw(){const px=Math.min(64,Math.floor((Math.min(window.innerWidth,560)-40)/L.w));
+  board.style.gridTemplateColumns=`repeat(${L.w},${px}px)`;board.innerHTML="";const on=lit();
+  L.cur.forEach((m,i)=>{const d=document.createElement("div");d.className="cell"+(i===L.src?" src":"")+(on.has(i)?" on":"");d.style.height=px+"px";d.innerHTML=svg(m,i);d.onclick=()=>turn(i,d);board.appendChild(d)})}
+function turn(i,d){if(done)return;L.cur[i]=rot(L.cur[i]);moves++;upd();const on=lit();
+  [...board.children].forEach((c,j)=>{c.classList.toggle("on",on.has(j))});d.innerHTML=svg(L.cur[i],i);if(on.has(i))d.classList.add("on");
+  if(on.size===L.cur.length)win()}
+function upd(){document.getElementById("moves").textContent=`Moves ${moves} · par ${L.par}`}
+function win(){done=true;const s=moves<=L.par?3:moves<=L.par*1.5+2?2:1;
+  document.getElementById("stars").textContent="★".repeat(s)+"☆".repeat(3-s);
+  if(daily){st.daily=st.daily||{};st.daily[today()]=Math.max(s,st.daily[today()]||0);document.getElementById("wtitle").textContent="Daily garden watered!";document.getElementById("wtext").textContent=`${moves} moves (par ${L.par}). Come back tomorrow for a new garden.`;document.getElementById("next").textContent=lvl<MAX?"Back to levels":"Close"}
+  else{st.best[lvl]=Math.max(s,st.best[lvl]||0);document.getElementById("wtitle").textContent="Garden watered!";
+    let t=`${moves} moves (par ${L.par}).`;
+    if(!FULL&&lvl>=FREE_MAX)t+=` That's all ${FREE_MAX} free levels. The full game has ${TOTAL} levels up to 9×9 and works offline.`;
+    document.getElementById("wtext").textContent=t;document.getElementById("next").textContent=(!FULL&&lvl>=FREE_MAX)?"Get the full game":"Next level"}
+  save();setTimeout(()=>document.getElementById("win").classList.add("show"),350);showUpsell()}
+document.getElementById("next").onclick=()=>{document.getElementById("win").classList.remove("show");
+  if(daily){load(st.last||1)}else if(!FULL&&lvl>=FREE_MAX){location.href=BUY}else load(Math.min(lvl+1,MAX))};
+document.getElementById("reset").onclick=()=>load(lvl,daily);
+document.getElementById("daily").onclick=()=>load(lvl,true);
+document.getElementById("menu").onclick=()=>{const g=document.getElementById("levels");g.innerHTML="";
+  for(let n=1;n<=TOTAL;n++){const b=document.createElement("div");const lock=n>MAX;b.className="lv"+(st.best[n]?" done":"")+(lock?" lock":"");
+    b.innerHTML=n+"<small>"+(st.best[n]?"★".repeat(st.best[n]):lock?"🔒":"")+"</small>";
+    if(!lock)b.onclick=()=>{document.getElementById("lvl").classList.remove("show");load(n)};g.appendChild(b)}
+  document.getElementById("lvnote").innerHTML=FULL?"":`Levels ${FREE_MAX+1}–${TOTAL} are in the <a href="${BUY}">full game</a> (pay what you want from £2, works offline).`;
+  document.getElementById("lvl").classList.add("show")};
+document.getElementById("close").onclick=()=>document.getElementById("lvl").classList.remove("show");
+function showUpsell(){if(FULL)return;const u=document.getElementById("upsell");const n=Object.keys(st.best).length;
+  if(n>=5){u.style.display="block";u.innerHTML=`Enjoying Rootwork? The <a href="${BUY}">full game</a> has ${TOTAL} levels up to 9×9, and supports a solo developer. Pay what you want from £2.`}}
+window.addEventListener("resize",()=>L&&draw());
+load(st.last||1);showUpsell();
+</script>
+</body>
+</html>
