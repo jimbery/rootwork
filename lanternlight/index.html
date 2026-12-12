@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Lanternlight: a daily lantern puzzle</title>
+<meta name="description" content="Tap a lantern to flip it and its neighbours. Light every lantern. A new puzzle every day.">
+<meta property="og:title" content="Lanternlight: a daily lantern puzzle"><meta property="og:description" content="Light every lantern. New puzzle every day."><meta name="theme-color" content="#1b2238">
+<style>
+:root{--bg:#1b2238;--card:#252e4a;--off:#3a4466;--on:#ffcf5a;--ink:#e9ecf5;--dim:#9aa3c0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;align-items:center;min-height:100vh}
+header{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;padding:14px 16px 4px}
+h1{margin:0;font-size:22px}h1 span{color:var(--on)}
+.btn{border:0;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px;cursor:pointer;background:var(--on);color:#1b2238}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--dim)}
+.bar{width:100%;max-width:520px;display:flex;justify-content:space-between;align-items:center;padding:4px 16px;font-size:14px;color:var(--dim)}
+#board{display:grid;gap:8px;margin:14px auto;padding:12px;background:var(--card);border-radius:16px}
+.l{border-radius:50%;cursor:pointer;background:var(--off);position:relative;transition:background .18s,box-shadow .18s}
+.l.on{background:radial-gradient(circle at 40% 35%,#fff6cf,var(--on) 55%,#e0a530);box-shadow:0 0 18px 4px rgba(255,207,90,.45)}
+.l::after{content:"";position:absolute;left:50%;top:-6px;width:20%;height:12%;transform:translateX(-50%);background:#59627f;border-radius:3px}
+#msg{min-height:22px;text-align:center;font-weight:600;padding:0 16px}
+.ov{position:fixed;inset:0;background:rgba(10,12,24,.7);display:none;align-items:center;justify-content:center;padding:20px}
+.ov.show{display:flex}.card{background:var(--card);border-radius:18px;padding:22px;max-width:400px;width:100%;text-align:center}
+.promo{max-width:488px;margin:10px 16px;padding:12px 14px;border-radius:12px;background:#2c3658;font-size:14px;text-align:center}
+a{color:var(--on)}footer{font-size:12px;color:var(--dim);padding:10px 16px 24px;text-align:center}
+</style></head><body>
+<header><h1>Lantern<span>light</span></h1><div><button class="btn ghost" id="mode">Practice</button></div></header>
+<div class="bar"><span id="title"></span><span id="moves"></span><button class="btn ghost" id="reset" style="padding:5px 12px">Reset</button></div>
+<div id="board"></div>
+<div id="msg">Tap a lantern to flip it and its four neighbours. Light them all.</div>
+<div class="promo">Like calm puzzles? Try <a href="../">Rootwork</a>: connect every root to the spring. Free to play.</div>
+<div class="ov" id="win"><div class="card"><h2 id="wt">All lit!</h2><p id="wx"></p><button class="btn ghost" id="share">Share result</button> <button class="btn" id="next">Next</button><p id="copied" style="font-size:12px;min-height:14px"></p></div></div>
+<footer>Lanternlight by Jay · <a href="../">more puzzles</a> · progress saved in this browser</footer>
+<script>
+function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
+const today=()=>{const d=new Date();return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()};
+const dayNo=()=>Math.floor((new Date().setHours(0,0,0,0)-new Date(2026,11,12))/864e5)+1;
+let st=JSON.parse(localStorage.getItem("lanternlight")||"{}");st.p=st.p||1;
+let n,cells,moves,par,daily=true,done,start;
+function flip(i){const x=i%n,y=(i/n)|0;[[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<n&&b<n)cells[b*n+a]^=1})}
+function gen(size,seed,taps){const r=rng(seed*2654435761+7);for(let i=0;i<4;i++)r();n=size;cells=new Array(n*n).fill(1);
+  const chosen=new Set();while(chosen.size<taps)chosen.add(Math.floor(r()*n*n));chosen.forEach(flip);
+  if(cells.every(c=>c))return gen(size,seed+1,taps);start=cells.slice();par=chosen.size}
+function load(){done=false;moves=0;
+  if(daily){gen(5,today(),6);document.getElementById("title").textContent="Daily #"+dayNo();document.getElementById("mode").textContent="Practice"}
+  else{const p=st.p,size=p<=5?4:p<=20?5:6,taps=Math.min(3+Math.floor(p/3),12);gen(size,p*101+9,taps);document.getElementById("title").textContent="Practice "+p;document.getElementById("mode").textContent="Daily"}
+  draw()}
+function draw(){const px=Math.min(76,Math.floor((Math.min(innerWidth,520)-60)/n)-8);const b=document.getElementById("board");b.style.gridTemplateColumns=`repeat(${n},${px}px)`;b.innerHTML="";
+  cells.forEach((c,i)=>{const d=document.createElement("div");d.className="l"+(c?" on":"");d.style.width=d.style.height=px+"px";d.onclick=()=>tap(i);b.appendChild(d)});
+  document.getElementById("moves").textContent=`Taps ${moves} · par ${par}`}
+function tap(i){if(done)return;flip(i);moves++;draw();if(cells.every(c=>c))win()}
+function win(){done=true;const s=moves<=par?3:moves<=par+3?2:1;
+  document.getElementById("wt").textContent=["","Lit!","Nicely lit!","Perfectly lit!"][s];
+  document.getElementById("wx").textContent=`${moves} taps (par ${par}).`+(daily?" New puzzle tomorrow.":"");
+  document.getElementById("share").style.display=daily?"inline-block":"none";
+  if(daily){st.d=st.d||{};st.d[today()]=s}else st.p++;localStorage.setItem("lanternlight",JSON.stringify(st));
+  setTimeout(()=>document.getElementById("win").classList.add("show"),300)}
+document.getElementById("next").onclick=()=>{document.getElementById("win").classList.remove("show");if(daily)daily=false;load()};
+document.getElementById("reset").onclick=()=>{cells=start.slice();moves=0;done=false;draw()};
+document.getElementById("mode").onclick=()=>{daily=!daily;load()};
+document.getElementById("share").onclick=async()=>{const t=`Lanternlight daily #${dayNo()} ${"🏮".repeat(moves<=par?3:moves<=par+3?2:1)}\n${moves} taps (par ${par})\njimbery.github.io/rootwork/lanternlight`;
+  try{if(navigator.share)await navigator.share({text:t});else{await navigator.clipboard.writeText(t);document.getElementById("copied").textContent="Copied!"}}catch(e){}};
+addEventListener("resize",draw);load();
+</script></body></html>
