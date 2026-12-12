@@ -62,7 +62,7 @@ footer a{color:inherit}
 <footer>Rootwork by Jay · Also try <a href="lanternlight/">Lanternlight</a> · <a href="https://littleusefulstudio.gumroad.com" id="buylink">Little Useful Studio</a> · progress is saved in this browser</footer>
 <script>
 const FULL=false, FREE_MAX=15, MAX=FULL?120:FREE_MAX, TOTAL=120;
-const BUY="https://littleusefulstudio.gumroad.com/l/rootwork";
+const BUY="https://j1mbery.itch.io/rootwork"; // TODO: switch to Gumroad /l/rootwork once the full game is listed
 const N=1,E=2,S=4,W=8, DIRS=[[N,0,-1,S],[E,1,0,W],[S,0,1,N],[W,-1,0,E]];
 function rng(seed){let s=seed>>>0||1;return()=>{s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0;return s/4294967296}}
 const rot=m=>((m<<1)|(m>>3))&15;
@@ -127,11 +127,11 @@ document.getElementById("menu").onclick=()=>{const g=document.getElementById("le
   for(let n=1;n<=TOTAL;n++){const b=document.createElement("div");const lock=n>MAX;b.className="lv"+(st.best[n]?" done":"")+(lock?" lock":"");
     b.innerHTML=n+"<small>"+(st.best[n]?"★".repeat(st.best[n]):lock?"🔒":"")+"</small>";
     if(!lock)b.onclick=()=>{document.getElementById("lvl").classList.remove("show");load(n)};g.appendChild(b)}
-  document.getElementById("lvnote").innerHTML=FULL?"":`Levels ${FREE_MAX+1}–${TOTAL} are in the <a href="${BUY}">full game</a> (pay what you want from £2, works offline).`;
+  document.getElementById("lvnote").innerHTML=FULL?"":`Levels ${FREE_MAX+1}–${TOTAL} are coming in the full game. <a href="${BUY}">Follow Rootwork on itch.io</a> to hear when it lands.`;
   document.getElementById("lvl").classList.add("show")};
 document.getElementById("close").onclick=()=>document.getElementById("lvl").classList.remove("show");
 function showUpsell(){if(FULL)return;const u=document.getElementById("upsell");const n=Object.keys(st.best).length;
-  if(n>=5){u.style.display="block";u.innerHTML=`Enjoying Rootwork? The <a href="${BUY}">full game</a> has ${TOTAL} levels up to 9×9, and supports a solo developer. Pay what you want from £2.`}}
+  if(n>=5){u.style.display="block";u.innerHTML=`Enjoying Rootwork? A full ${TOTAL}-level version up to 9×9 is on the way. <a href="${BUY}">Follow it on itch.io</a>, where you can also leave a tip.`}}
 let shareTxt="";
 function mkShare(s){const d=new Date();const n=Math.floor((d-new Date(2026,11,11))/864e5)+1;
   return `Rootwork daily #${n} ${"🌱".repeat(s)}${"·".repeat(3-s)}\n${moves} moves (par ${L.par})\njimbery.github.io/rootwork`}

@@ -9,6 +9,6 @@ A calm logic puzzle for the browser. Tap tiles to rotate them until every root d
 - Works on phone, tablet and desktop; progress saves in your browser
 - Every level is generated so it always has a solution
 
-The **full game** has 120 levels up to 9×9, works offline, and is pay-what-you-want from £2: https://littleusefulstudio.gumroad.com/l/rootwork
+A **full game** with 120 levels up to 9×9 that works offline is on the way. Follow it on itch.io: https://j1mbery.itch.io/rootwork
 
 Made by Jay. © 2026, all rights reserved.
